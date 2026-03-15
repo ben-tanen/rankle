@@ -17,4 +17,4 @@ wheels/
 .vscode/
 
 # Cache
-.cache/
+.cache

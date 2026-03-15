@@ -28,17 +28,28 @@
 
     <div class="detail-actions">
         <a href="/tournaments/{{ tournament.id }}/matchup" class="btn btn-primary btn-large">Start Matchups</a>
-        <a href="/tournaments/{{ tournament.id }}/export" class="btn btn-secondary btn-large">Export CSV</a>
-        <a href="/tournaments/{{ tournament.id }}/edit" class="btn btn-secondary btn-large">Edit</a>
+        <a href="/tournaments/{{ tournament.id }}/edit" class="btn btn-secondary btn-large">Edit Tournament</a>
+        <button class="btn btn-secondary btn-large" onclick="document.getElementById('add-items-modal').classList.remove('hidden')">Add Items</button>
+        <a href="/tournaments/{{ tournament.id }}/export" class="btn btn-secondary btn-large">Export Ranking</a>
     </div>
 
-    <section class="add-items-section">
-        <h2>Add More Items</h2>
-        <form action="/tournaments/{{ tournament.id }}/items" method="post" enctype="multipart/form-data" class="form form-inline">
-            <input type="file" name="items_file" accept=".csv,.json" required>
-            <button type="submit" class="btn btn-secondary">Add Items</button>
-        </form>
-    </section>
+    <!-- Add Items modal -->
+    <div id="add-items-modal" class="modal-overlay hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Add More Items</h2>
+                <button class="btn btn-ghost" onclick="document.getElementById('add-items-modal').classList.add('hidden')">&times;</button>
+            </div>
+            <form action="/tournaments/{{ tournament.id }}/items" method="post" enctype="multipart/form-data" class="form">
+                <div class="form-group">
+                    <label for="items_file">Items File <span class="optional">(CSV or JSON)</span></label>
+                    <input type="file" id="items_file" name="items_file" accept=".csv,.json" required>
+                    <p class="form-hint">Include a <code>starting_score</code> column to set initial ratings.</p>
+                </div>
+                <button type="submit" class="btn btn-primary">Add Items</button>
+            </form>
+        </div>
+    </div>
 
     <section class="danger-zone">
         <h2>Danger Zone</h2>
@@ -54,4 +65,17 @@
         </div>
     </section>
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+        const modal = document.getElementById('add-items-modal');
+        if (!modal.classList.contains('hidden')) {
+            modal.classList.add('hidden');
+        }
+    }
+});
+</script>
 {% endblock %}
