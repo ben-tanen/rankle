@@ -37,38 +37,37 @@
 <!-- Metrics tab -->
 <div id="tab-metrics" class="tab-content" style="display:none;">
     <div class="metrics-grid">
-        <div class="metric-card">
+        <div class="metric-card" title="Total number of pairwise comparisons recorded in this tournament">
             <span class="metric-value">{{ total_matchups }}</span>
             <span class="metric-label">Total Matchups</span>
         </div>
-        <div class="metric-card">
+        <div class="metric-card" title="The fewest matchups any single item has participated in">
             <span class="metric-value">{{ matchup_counts.min_mc | int }}</span>
             <span class="metric-label">Min per Item</span>
         </div>
-        <div class="metric-card">
+        <div class="metric-card" title="Average number of matchups per item across all items">
             <span class="metric-value">{{ matchup_counts.avg_mc | round(1) }}</span>
             <span class="metric-label">Avg per Item</span>
         </div>
-        <div class="metric-card">
+        <div class="metric-card" title="The most matchups any single item has participated in">
             <span class="metric-value">{{ matchup_counts.max_mc | int }}</span>
             <span class="metric-label">Max per Item</span>
         </div>
-        <div class="metric-card">
+        <div class="metric-card" title="How many distinct item pairs have been compared at least once out of all possible pairs">
             <span class="metric-value">{{ unique_pairs_seen }} / {{ total_pairs }}</span>
             <span class="metric-label">Unique Pairs Seen ({{ pairs_pct }}%)</span>
         </div>
+        <div class="metric-card" title="Based on average rating uncertainty (sigma) reduction — starts at 0% and approaches 100% as ratings stabilize through more comparisons">
+            <span class="metric-value">{{ convergence_pct }}%</span>
+            <span class="metric-label">Rating Confidence</span>
+        </div>
+        {% if stability.stable_pct is not none %}
+        <div class="metric-card" title="Compares the current top {{ top_k }} items to the top {{ top_k }} from 50 matchups ago — higher means the ranking has settled">
+            <span class="metric-value">{{ stability.stable_pct }}%</span>
+            <span class="metric-label">Top {{ top_k }} Stability</span>
+        </div>
+        {% endif %}
     </div>
-
-    {% if stability.stable_pct is not none %}
-    <div class="convergence-card">
-        <div class="convergence-value">{{ stability.stable_pct }}%</div>
-        <div class="convergence-label">{{ stability.message }}</div>
-    </div>
-    {% else %}
-    <div class="convergence-card muted">
-        <div class="convergence-label">{{ stability.message }}</div>
-    </div>
-    {% endif %}
 
     {% if movers %}
     <h3>Biggest Movers (last 20 matchups)</h3>
@@ -85,4 +84,3 @@
     </div>
     {% endif %}
 </div>
-

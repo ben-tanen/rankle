@@ -415,6 +415,7 @@ input[type="file"] {
     border: 1px solid var(--border);
     border-radius: var(--radius);
     text-align: center;
+    cursor: help;
 }
 .metric-value { display: block; font-size: 1.3rem; font-weight: 700; }
 .metric-label { display: block; font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem; }

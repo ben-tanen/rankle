@@ -475,6 +475,8 @@ async def stats_overlay(request: Request, tournament_id: int):
     ).fetchone()["cnt"]
     pairs_pct = round(unique_pairs_seen / total_pairs * 100) if total_pairs > 0 else 0
 
+    convergence_pct = _convergence_pct(db, tournament_id)
+
     db.close()
     return templates.TemplateResponse("partials/stats_overlay.html", {
         "request": request,
@@ -488,6 +490,7 @@ async def stats_overlay(request: Request, tournament_id: int):
         "unique_pairs_seen": unique_pairs_seen,
         "total_pairs": total_pairs,
         "pairs_pct": pairs_pct,
+        "convergence_pct": convergence_pct,
     })
 
 
