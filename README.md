@@ -17,10 +17,6 @@ A web-based tool for ranking anything through pairwise matchups, powered by True
 Requires Python 3.10+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-# clone the repo
-git clone <repo-url>
-cd rankle
-
 # install dependencies
 uv sync
 ```
