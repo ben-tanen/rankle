@@ -23,7 +23,7 @@
             <h3>Leaderboard</h3>
             <ol>
                 {% for item in leaderboard %}
-                <li class="lb-row">
+                <li class="lb-row{% if item.id == item_a.id %} lb-match-a{% elif item.id == item_b.id %} lb-match-b{% endif %}" data-item-id="{{ item.id }}">
                     <span class="lb-rank">#{{ item.rank }}</span>
                     <span class="lb-name">{{ item.name }}</span>
                     <span class="lb-score">{{ item.score }}</span>
@@ -95,6 +95,68 @@ function toggleStats() {
 
 const scoringMode = '{{ tournament.scoring_mode }}';
 
+// Track leaderboard ranks for movement indicators
+function snapshotRanks() {
+    const ranks = {};
+    document.querySelectorAll('#mini-leaderboard .lb-row[data-item-id]').forEach(row => {
+        const id = row.dataset.itemId;
+        const rank = parseInt(row.querySelector('.lb-rank').textContent.replace('#', ''));
+        ranks[id] = rank;
+    });
+    return ranks;
+}
+
+let prevRanks = snapshotRanks();
+
+// Snapshot ranks before each vote/skip so we can diff after the swap
+document.body.addEventListener('htmx:beforeRequest', function(e) {
+    if (e.target.closest('#matchup-area')) {
+        prevRanks = snapshotRanks();
+    }
+});
+
+// After matchup area settles (includes OOB leaderboard swap), show movement arrows
+document.body.addEventListener('htmx:afterSettle', function(e) {
+    if (!e.target.closest('#matchup-area')) return;
+
+    const rows = document.querySelectorAll('#mini-leaderboard .lb-row[data-item-id]');
+    rows.forEach(row => {
+        const id = row.dataset.itemId;
+        const newRank = parseInt(row.querySelector('.lb-rank').textContent.replace('#', ''));
+        const oldRank = prevRanks[id];
+
+        if (oldRank == null || oldRank === newRank) return;
+
+        const diff = oldRank - newRank;
+        const indicator = document.createElement('span');
+        indicator.className = 'lb-movement ' + (diff > 0 ? 'moved-up' : 'moved-down');
+        indicator.textContent = diff > 0 ? '▲' : '▼';
+        row.querySelector('.lb-rank').after(indicator);
+    });
+});
+
+// Close card menu dropdowns when clicking outside
+document.addEventListener('click', function(e) {
+    if (!e.target.closest('.card-menu')) {
+        document.querySelectorAll('.card-menu-dropdown').forEach(d => d.classList.add('hidden'));
+    }
+});
+
+// Selection animation: highlight button + corresponding card on vote
+document.addEventListener('click', function(e) {
+    const btn = e.target.closest('#matchup-area .btn-row button[type="submit"]');
+    if (!btn) return;
+
+    btn.classList.add('btn-selected');
+
+    const isA = btn.classList.contains('btn-a');
+    const isB = btn.classList.contains('btn-b');
+    const isDraw = btn.classList.contains('btn-draw');
+
+    if (isA || isDraw) document.querySelector('.card-a')?.classList.add('card-selected');
+    if (isB || isDraw) document.querySelector('.card-b')?.classList.add('card-selected');
+});
+
 document.addEventListener('keydown', function(e) {
     // close stats overlay on Escape
     if (e.key === 'Escape' && !document.getElementById('stats-overlay').classList.contains('hidden')) {
@@ -125,6 +187,14 @@ document.addEventListener('keydown', function(e) {
         e.preventDefault();
         const btn = form.querySelector(`button[value="${outcome}"]`);
         if (btn) btn.click();
+        return;
+    }
+
+    // spacebar to skip
+    if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        const skip = document.querySelector('#matchup-area .btn-skip');
+        if (skip) skip.click();
     }
 });
 </script>

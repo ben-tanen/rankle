@@ -83,11 +83,17 @@ a:hover { color: var(--accent-hover); }
 .btn-draw { background: var(--btn-draw); border-color: var(--btn-draw); color: #fff; }
 .btn-draw:hover { opacity: 0.9; color: #fff; }
 
+.matchup-actions {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: stretch;
+}
 .btn-skip {
     display: block;
-    margin: 0.75rem auto 0;
+    margin-top: 0.5rem;
     font-size: 0.85rem;
     cursor: pointer;
+    text-align: center;
 }
 
 /* === Tournament cards === */
@@ -158,6 +164,35 @@ a:hover { color: var(--accent-hover); }
 .add-items-section { border-top: 1px solid var(--border); padding-top: 1.5rem; padding-bottom: 0.5rem; }
 .add-items-section h2 { font-size: 1.1rem; margin-bottom: 0.75rem; }
 .form-inline { display: flex; gap: 0.75rem; align-items: center; }
+
+/* Excluded items */
+.excluded-section {
+    border-top: 1px solid var(--border);
+    padding-top: 1.5rem;
+    margin-top: 2rem;
+}
+.excluded-section h2 { font-size: 1.1rem; margin-bottom: 0.75rem; }
+.excluded-count {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 400;
+}
+.excluded-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+.excluded-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0.5rem 0.75rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+.excluded-name { font-size: 0.9rem; }
+.btn-sm { font-size: 0.8rem; padding: 0.25rem 0.6rem; }
 
 .danger-zone { border-top: 1px solid #c53030; padding-top: 1.5rem; margin-top: 2rem; padding-bottom: 2rem; }
 .danger-zone h2 { font-size: 1.1rem; margin-bottom: 0.75rem; color: #c53030; }
@@ -297,7 +332,7 @@ input[type="file"] {
 }
 
 .mini-leaderboard {
-    width: 240px;
+    width: 280px;
     flex-shrink: 0;
     border-left: 1px solid var(--border);
     padding: 1rem;
@@ -320,7 +355,7 @@ input[type="file"] {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.25rem 0;
+    padding: 0.25rem 0 0.25rem 0.5rem;
     border-bottom: 1px solid var(--border);
 }
 .lb-rank {
@@ -337,6 +372,33 @@ input[type="file"] {
 .lb-score {
     color: var(--text-muted);
     flex-shrink: 0;
+}
+
+/* Leaderboard: highlight items in current matchup */
+.lb-row.lb-match-a {
+    background: rgba(70, 100, 180, 0.12);
+    box-shadow: inset 2px 0 0 rgba(70, 100, 180, 0.5);
+}
+.lb-row.lb-match-a .lb-name { color: #fff; }
+.lb-row.lb-match-b {
+    background: rgba(180, 70, 70, 0.12);
+    box-shadow: inset 2px 0 0 rgba(180, 70, 70, 0.5);
+}
+.lb-row.lb-match-b .lb-name { color: #fff; }
+
+/* Leaderboard: rank movement indicators */
+.lb-movement {
+    font-size: 0.6rem;
+    flex-shrink: 0;
+    width: 1rem;
+    text-align: center;
+    animation: movement-fade-in 0.3s ease-out;
+}
+.lb-movement.moved-up { color: var(--up); }
+.lb-movement.moved-down { color: var(--down); }
+@keyframes movement-fade-in {
+    from { opacity: 0; transform: translateY(2px); }
+    to { opacity: 1; transform: translateY(0); }
 }
 
 .matchup-container {
@@ -366,9 +428,55 @@ input[type="file"] {
 .matchup-card.card-b {
     background: rgba(180, 70, 70, 0.08);
 }
+.matchup-card { position: relative; }
 .matchup-card h3 { font-size: 1.5rem; }
 .matchup-card p { color: var(--text-muted); margin-top: 0.25rem; }
 .matchup-card img { max-width: 100%; border-radius: var(--radius); }
+
+/* Card menu (⋯ button) */
+.card-menu {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.75rem;
+    z-index: 3;
+}
+.card-a .card-menu { right: calc(0.75rem + 1px); }
+.card-menu-btn {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 1.25rem;
+    cursor: pointer;
+    padding: 0.25rem 0.5rem;
+    border-radius: var(--radius);
+    line-height: 1;
+    letter-spacing: 0.1em;
+}
+.card-menu-btn:hover { color: var(--text); background: var(--bg-hover); }
+.card-menu-dropdown {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    margin-top: 0.25rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    min-width: 200px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+.card-menu-dropdown.hidden { display: none; }
+.card-menu-item {
+    display: block;
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    background: none;
+    border: none;
+    color: var(--text);
+    font-size: 0.85rem;
+    text-align: left;
+    cursor: pointer;
+}
+.card-menu-item:hover { background: var(--bg-hover); }
 
 .matchup-vs {
     position: absolute;
@@ -408,6 +516,32 @@ input[type="file"] {
 .btn-row.binary .btn { min-width: 150px; }
 .btn-row.granular .btn { min-width: 100px; font-size: 0.85rem; }
 .btn-row.granular .btn-strong { font-weight: 600; }
+
+/* === Selection animations === */
+@keyframes btn-flash {
+    0% { filter: brightness(1); transform: scale(1); }
+    50% { filter: brightness(1.5); transform: scale(1.06); }
+    100% { filter: brightness(1.1); transform: scale(1); }
+}
+@keyframes card-flash-a {
+    0% { background: rgba(70, 100, 180, 0.08); }
+    50% { background: rgba(70, 100, 180, 0.28); }
+    100% { background: rgba(70, 100, 180, 0.15); }
+}
+@keyframes card-flash-b {
+    0% { background: rgba(180, 70, 70, 0.08); }
+    50% { background: rgba(180, 70, 70, 0.28); }
+    100% { background: rgba(180, 70, 70, 0.15); }
+}
+.btn.btn-selected {
+    animation: btn-flash 0.25s ease-out;
+}
+.matchup-card.card-a.card-selected {
+    animation: card-flash-a 0.25s ease-out forwards;
+}
+.matchup-card.card-b.card-selected {
+    animation: card-flash-b 0.25s ease-out forwards;
+}
 
 /* === Stats overlay === */
 .stats-overlay {

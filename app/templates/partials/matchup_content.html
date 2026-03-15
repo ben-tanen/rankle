@@ -3,7 +3,7 @@
     <h3>Leaderboard</h3>
     <ol>
         {% for item in leaderboard %}
-        <li class="lb-row">
+        <li class="lb-row{% if item.id == item_a.id %} lb-match-a{% elif item.id == item_b.id %} lb-match-b{% endif %}" data-item-id="{{ item.id }}">
             <span class="lb-rank">#{{ item.rank }}</span>
             <span class="lb-name">{{ item.name }}</span>
             <span class="lb-score">{{ item.score }}</span>
@@ -14,39 +14,57 @@
 <div class="matchup-container">
     <div class="matchup-cards">
         <div class="matchup-card card-a">
+            <div class="card-menu">
+                <button class="card-menu-btn" onclick="this.nextElementSibling.classList.toggle('hidden')">&hellip;</button>
+                <div class="card-menu-dropdown hidden">
+                    <button hx-post="/tournaments/{{ tournament.id }}/items/{{ item_a.id }}/exclude"
+                            hx-target="#matchup-area" hx-swap="innerHTML"
+                            class="card-menu-item">Exclude from tournament</button>
+                </div>
+            </div>
             {{ rendered_a | safe }}
         </div>
         <div class="matchup-vs">VS</div>
         <div class="matchup-card card-b">
+            <div class="card-menu">
+                <button class="card-menu-btn" onclick="this.nextElementSibling.classList.toggle('hidden')">&hellip;</button>
+                <div class="card-menu-dropdown hidden">
+                    <button hx-post="/tournaments/{{ tournament.id }}/items/{{ item_b.id }}/exclude"
+                            hx-target="#matchup-area" hx-swap="innerHTML"
+                            class="card-menu-item">Exclude from tournament</button>
+                </div>
+            </div>
             {{ rendered_b | safe }}
         </div>
     </div>
 
     <div class="matchup-footer">
-        {% if tournament.scoring_mode == 'granular' %}
-        <form hx-post="/tournaments/{{ tournament.id }}/matchups" hx-target="#matchup-area" hx-swap="innerHTML">
-            <input type="hidden" name="item_a_id" value="{{ item_a.id }}">
-            <input type="hidden" name="item_b_id" value="{{ item_b.id }}">
-            <div class="btn-row granular">
-                <button type="submit" name="outcome" value="1.0" class="btn btn-a btn-strong">Strong Left</button>
-                <button type="submit" name="outcome" value="0.75" class="btn btn-a btn-weak">Lean Left</button>
-                <button type="submit" name="outcome" value="0.5" class="btn btn-draw">Draw</button>
-                <button type="submit" name="outcome" value="0.25" class="btn btn-b btn-weak">Lean Right</button>
-                <button type="submit" name="outcome" value="0.0" class="btn btn-b btn-strong">Strong Right</button>
-            </div>
-        </form>
-        {% else %}
-        <form hx-post="/tournaments/{{ tournament.id }}/matchups" hx-target="#matchup-area" hx-swap="innerHTML">
-            <input type="hidden" name="item_a_id" value="{{ item_a.id }}">
-            <input type="hidden" name="item_b_id" value="{{ item_b.id }}">
-            <div class="btn-row binary">
-                <button type="submit" name="outcome" value="1.0" class="btn btn-a btn-large">Pick Left</button>
-                <button type="submit" name="outcome" value="0.0" class="btn btn-b btn-large">Pick Right</button>
-            </div>
-        </form>
-        {% endif %}
+        <div class="matchup-actions">
+            {% if tournament.scoring_mode == 'granular' %}
+            <form hx-post="/tournaments/{{ tournament.id }}/matchups" hx-target="#matchup-area" hx-swap="innerHTML swap:250ms">
+                <input type="hidden" name="item_a_id" value="{{ item_a.id }}">
+                <input type="hidden" name="item_b_id" value="{{ item_b.id }}">
+                <div class="btn-row granular">
+                    <button type="submit" name="outcome" value="1.0" class="btn btn-a btn-strong">Strong Left</button>
+                    <button type="submit" name="outcome" value="0.75" class="btn btn-a btn-weak">Lean Left</button>
+                    <button type="submit" name="outcome" value="0.5" class="btn btn-draw">Draw</button>
+                    <button type="submit" name="outcome" value="0.25" class="btn btn-b btn-weak">Lean Right</button>
+                    <button type="submit" name="outcome" value="0.0" class="btn btn-b btn-strong">Strong Right</button>
+                </div>
+            </form>
+            {% else %}
+            <form hx-post="/tournaments/{{ tournament.id }}/matchups" hx-target="#matchup-area" hx-swap="innerHTML swap:250ms">
+                <input type="hidden" name="item_a_id" value="{{ item_a.id }}">
+                <input type="hidden" name="item_b_id" value="{{ item_b.id }}">
+                <div class="btn-row binary">
+                    <button type="submit" name="outcome" value="1.0" class="btn btn-a btn-large">Pick Left</button>
+                    <button type="submit" name="outcome" value="0.0" class="btn btn-b btn-large">Pick Right</button>
+                </div>
+            </form>
+            {% endif %}
 
-        <a hx-get="/tournaments/{{ tournament.id }}/next-matchup" hx-target="#matchup-area" hx-swap="innerHTML"
-           class="btn btn-ghost btn-skip">Skip</a>
+            <a hx-get="/tournaments/{{ tournament.id }}/next-matchup" hx-target="#matchup-area" hx-swap="innerHTML"
+               class="btn btn-ghost btn-skip">Skip</a>
+        </div>
     </div>
 </div>
