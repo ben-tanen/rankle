@@ -75,23 +75,76 @@ def process_matchup(
 
 
 def select_matchup(
-    item_ids: list[int],
+    items: list[dict],
     recent_pairs: list[tuple[int, int]] | None = None,
     max_recent: int = 20,
 ) -> tuple[int, int]:
-    """Randomly select two items for a matchup, avoiding recent pairings."""
-    recent_set = set()
+    """Select an informative matchup using a hybrid scoring strategy.
+
+    Each item dict must have: id, mu, sigma, matchup_count.
+
+    Candidate pairs are scored by combining:
+    - Sigma: prefer pairs where at least one item is uncertain
+    - Mu proximity: prefer close skill matchups (more informative)
+    - Coverage: boost items with few matchups so everything gets seen
+    - Recency: penalize recently seen pairs
+    """
+    if len(items) < 2:
+        raise ValueError("Need at least 2 items")
+
+    recent_set: set[tuple[int, int]] = set()
     if recent_pairs:
         for a, b in recent_pairs[-max_recent:]:
             recent_set.add((min(a, b), max(a, b)))
 
-    # try random pairs, fall back to any valid pair if all recent
-    for _ in range(50):
-        a, b = random.sample(item_ids, 2)
-        pair = (min(a, b), max(a, b))
-        if pair not in recent_set:
-            return a, b
+    # precompute normalization ranges
+    all_sigma = [it["sigma"] for it in items]
+    all_mu = [it["mu"] for it in items]
+    all_mc = [it["matchup_count"] for it in items]
 
-    # fallback: just pick any two different items
-    a, b = random.sample(item_ids, 2)
-    return a, b
+    sigma_max = max(all_sigma)
+    sigma_min = min(all_sigma)
+    sigma_range = sigma_max - sigma_min if sigma_max != sigma_min else 1.0
+
+    mu_range = max(all_mu) - min(all_mu) if max(all_mu) != min(all_mu) else 1.0
+
+    mc_max = max(all_mc)
+
+    def score_pair(a: dict, b: dict) -> float:
+        pair_key = (min(a["id"], b["id"]), max(a["id"], b["id"]))
+
+        # uncertainty: average sigma of the pair, normalized 0-1
+        avg_sigma = (a["sigma"] + b["sigma"]) / 2
+        sigma_score = (avg_sigma - sigma_min) / sigma_range
+
+        # mu proximity: closer mu = higher score, normalized 0-1
+        mu_diff = abs(a["mu"] - b["mu"])
+        proximity_score = 1.0 - (mu_diff / mu_range)
+
+        # coverage: boost under-compared items, normalized 0-1
+        min_mc = min(a["matchup_count"], b["matchup_count"])
+        coverage_score = 1.0 - (min_mc / (mc_max + 1)) if mc_max > 0 else 1.0
+
+        # recency: hard penalty for recently seen pairs
+        recency_penalty = -2.0 if pair_key in recent_set else 0.0
+
+        # weighted combination
+        return (
+            0.35 * sigma_score
+            + 0.30 * proximity_score
+            + 0.25 * coverage_score
+            + recency_penalty
+            + random.uniform(0, 0.10)  # small jitter to avoid determinism
+        )
+
+    # score a sample of candidate pairs (cap for large item sets)
+    from itertools import combinations
+
+    all_pairs = list(combinations(items, 2))
+    if len(all_pairs) > 200:
+        candidates = random.sample(all_pairs, 200)
+    else:
+        candidates = all_pairs
+
+    best_pair = max(candidates, key=lambda p: score_pair(p[0], p[1]))
+    return best_pair[0]["id"], best_pair[1]["id"]

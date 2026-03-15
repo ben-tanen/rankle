@@ -336,10 +336,10 @@ async def record_matchup(
 
 def _get_next_matchup(db, tournament_id: int, display_template: str, template_format: str = "html"):
     """Select next matchup and render both items."""
-    item_ids = [
-        row["id"]
+    items = [
+        {"id": row["id"], "mu": row["mu"], "sigma": row["sigma"], "matchup_count": row["matchup_count"]}
         for row in db.execute(
-            "SELECT id FROM items WHERE tournament_id = ?", (tournament_id,)
+            "SELECT id, mu, sigma, matchup_count FROM items WHERE tournament_id = ?", (tournament_id,)
         ).fetchall()
     ]
 
@@ -350,7 +350,7 @@ def _get_next_matchup(db, tournament_id: int, display_template: str, template_fo
     ).fetchall()
     recent_pairs = [(r["item_a_id"], r["item_b_id"]) for r in recent]
 
-    a_id, b_id = ts.select_matchup(item_ids, recent_pairs)
+    a_id, b_id = ts.select_matchup(items, recent_pairs)
 
     item_a = db.execute("SELECT * FROM items WHERE id = ?", (a_id,)).fetchone()
     item_b = db.execute("SELECT * FROM items WHERE id = ?", (b_id,)).fetchone()
