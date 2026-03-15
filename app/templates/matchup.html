@@ -10,6 +10,7 @@
     <div class="matchup-header">
         <a href="/tournaments/{{ tournament.id }}" class="back-link">&larr; {{ tournament.name }}</a>
         <span class="matchup-counter" id="matchup-counter">{{ matchup_count }} matchups</span>
+        <span class="convergence-badge" id="convergence-badge" title="Rating confidence — how settled the rankings are">{{ convergence_pct }}% confident</span>
         <button class="btn btn-ghost" onclick="toggleStats()">Stats</button>
     </div>
 

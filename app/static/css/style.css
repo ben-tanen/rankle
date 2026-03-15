@@ -254,6 +254,7 @@ input[type="file"] {
     flex-shrink: 0;
 }
 .matchup-counter { color: var(--text-muted); font-size: 0.9rem; }
+.convergence-badge { color: var(--text-muted); font-size: 0.9rem; background: var(--bg-card); padding: 0.2rem 0.6rem; border-radius: 4px; }
 
 .matchup-container {
     flex: 1;

@@ -237,6 +237,16 @@ def _insert_items(db, tournament_id: int, items: list[dict]):
         )
 
 
+def _convergence_pct(db, tournament_id: int) -> int:
+    """Compute rating confidence as a percentage based on average sigma reduction."""
+    row = db.execute(
+        "SELECT AVG(sigma) as avg_sigma FROM items WHERE tournament_id = ?",
+        (tournament_id,),
+    ).fetchone()
+    avg_sigma = row["avg_sigma"] or ts.env.sigma
+    return max(0, min(100, round((1 - avg_sigma / ts.env.sigma) * 100)))
+
+
 # --- Matchup flow ---
 
 
@@ -252,6 +262,7 @@ async def matchup_page(request: Request, tournament_id: int):
     ).fetchone()["cnt"]
 
     item_a, item_b, rendered_a, rendered_b = _get_next_matchup(db, tournament_id, tournament["display_template"], tournament["template_format"])
+    convergence_pct = _convergence_pct(db, tournament_id)
     db.close()
 
     return templates.TemplateResponse("matchup.html", {
@@ -262,6 +273,7 @@ async def matchup_page(request: Request, tournament_id: int):
         "rendered_a": rendered_a,
         "rendered_b": rendered_b,
         "matchup_count": matchup_count,
+        "convergence_pct": convergence_pct,
     })
 
 
@@ -278,6 +290,7 @@ async def next_matchup(request: Request, tournament_id: int):
     ).fetchone()["cnt"]
 
     item_a, item_b, rendered_a, rendered_b = _get_next_matchup(db, tournament_id, tournament["display_template"], tournament["template_format"])
+    convergence_pct = _convergence_pct(db, tournament_id)
     db.close()
 
     return templates.TemplateResponse("partials/matchup_content.html", {
@@ -288,6 +301,7 @@ async def next_matchup(request: Request, tournament_id: int):
         "rendered_a": rendered_a,
         "rendered_b": rendered_b,
         "matchup_count": matchup_count,
+        "convergence_pct": convergence_pct,
         "is_htmx": True,
     })
 
@@ -356,6 +370,7 @@ async def record_matchup(
     item_a_new, item_b_new, rendered_a, rendered_b = _get_next_matchup(
         db, tournament_id, tournament["display_template"], tournament["template_format"]
     )
+    convergence_pct = _convergence_pct(db, tournament_id)
     db.close()
 
     return templates.TemplateResponse("partials/matchup_content.html", {
@@ -366,6 +381,7 @@ async def record_matchup(
         "rendered_a": rendered_a,
         "rendered_b": rendered_b,
         "matchup_count": matchup_count,
+        "convergence_pct": convergence_pct,
         "is_htmx": True,
     })
 
@@ -447,6 +463,18 @@ async def stats_overlay(request: Request, tournament_id: int):
     # biggest movers in last 20 matchups
     movers = _compute_biggest_movers(db, tournament_id, last_n=20)
 
+    # unique pairs coverage
+    n_items = len(items)
+    total_pairs = n_items * (n_items - 1) // 2
+    unique_pairs_seen = db.execute(
+        """SELECT COUNT(DISTINCT CASE WHEN item_a_id < item_b_id
+           THEN item_a_id || '-' || item_b_id
+           ELSE item_b_id || '-' || item_a_id END) as cnt
+           FROM matchups WHERE tournament_id = ?""",
+        (tournament_id,),
+    ).fetchone()["cnt"]
+    pairs_pct = round(unique_pairs_seen / total_pairs * 100) if total_pairs > 0 else 0
+
     db.close()
     return templates.TemplateResponse("partials/stats_overlay.html", {
         "request": request,
@@ -457,6 +485,9 @@ async def stats_overlay(request: Request, tournament_id: int):
         "stability": stability,
         "top_k": k,
         "movers": movers,
+        "unique_pairs_seen": unique_pairs_seen,
+        "total_pairs": total_pairs,
+        "pairs_pct": pairs_pct,
     })
 
 

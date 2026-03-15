@@ -1,4 +1,4 @@
-{% if is_htmx %}<span id="matchup-counter" hx-swap-oob="true">{{ matchup_count }} matchups</span>{% endif %}
+{% if is_htmx %}<span id="matchup-counter" hx-swap-oob="true">{{ matchup_count }} matchups</span><span id="convergence-badge" hx-swap-oob="true" class="convergence-badge" title="Rating confidence — how settled the rankings are">{{ convergence_pct }}% confident</span>{% endif %}
 <div class="matchup-container">
     <div class="matchup-cards">
         <div class="matchup-card card-a">

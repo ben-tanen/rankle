@@ -53,6 +53,10 @@
             <span class="metric-value">{{ matchup_counts.max_mc | int }}</span>
             <span class="metric-label">Max per Item</span>
         </div>
+        <div class="metric-card">
+            <span class="metric-value">{{ unique_pairs_seen }} / {{ total_pairs }}</span>
+            <span class="metric-label">Unique Pairs Seen ({{ pairs_pct }}%)</span>
+        </div>
     </div>
 
     {% if stability.stable_pct is not none %}
