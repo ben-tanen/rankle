@@ -247,6 +247,25 @@ def _convergence_pct(db, tournament_id: int) -> int:
     return max(0, min(100, round((1 - avg_sigma / ts.env.sigma) * 100)))
 
 
+def _mini_leaderboard(db, tournament_id: int, limit: int = 20) -> list[dict]:
+    """Get top N items for the mini leaderboard."""
+    items = db.execute(
+        "SELECT * FROM items WHERE tournament_id = ? ORDER BY mu DESC LIMIT ?",
+        (tournament_id, limit),
+    ).fetchall()
+    leaderboard = []
+    for rank, item in enumerate(items, 1):
+        data = json.loads(item["data"])
+        name = next((v for v in data.values() if isinstance(v, str)), f"Item {item['id']}")
+        leaderboard.append({
+            "rank": rank,
+            "id": item["id"],
+            "name": name,
+            "score": round(item["mu"], 1),
+        })
+    return leaderboard
+
+
 # --- Matchup flow ---
 
 
@@ -263,6 +282,7 @@ async def matchup_page(request: Request, tournament_id: int):
 
     item_a, item_b, rendered_a, rendered_b = _get_next_matchup(db, tournament_id, tournament["display_template"], tournament["template_format"])
     convergence_pct = _convergence_pct(db, tournament_id)
+    leaderboard = _mini_leaderboard(db, tournament_id)
     db.close()
 
     return templates.TemplateResponse("matchup.html", {
@@ -274,6 +294,7 @@ async def matchup_page(request: Request, tournament_id: int):
         "rendered_b": rendered_b,
         "matchup_count": matchup_count,
         "convergence_pct": convergence_pct,
+        "leaderboard": leaderboard,
     })
 
 
@@ -291,6 +312,7 @@ async def next_matchup(request: Request, tournament_id: int):
 
     item_a, item_b, rendered_a, rendered_b = _get_next_matchup(db, tournament_id, tournament["display_template"], tournament["template_format"])
     convergence_pct = _convergence_pct(db, tournament_id)
+    leaderboard = _mini_leaderboard(db, tournament_id)
     db.close()
 
     return templates.TemplateResponse("partials/matchup_content.html", {
@@ -302,6 +324,7 @@ async def next_matchup(request: Request, tournament_id: int):
         "rendered_b": rendered_b,
         "matchup_count": matchup_count,
         "convergence_pct": convergence_pct,
+        "leaderboard": leaderboard,
         "is_htmx": True,
     })
 
@@ -371,6 +394,7 @@ async def record_matchup(
         db, tournament_id, tournament["display_template"], tournament["template_format"]
     )
     convergence_pct = _convergence_pct(db, tournament_id)
+    leaderboard = _mini_leaderboard(db, tournament_id)
     db.close()
 
     return templates.TemplateResponse("partials/matchup_content.html", {
@@ -382,6 +406,7 @@ async def record_matchup(
         "rendered_b": rendered_b,
         "matchup_count": matchup_count,
         "convergence_pct": convergence_pct,
+        "leaderboard": leaderboard,
         "is_htmx": True,
     })
 

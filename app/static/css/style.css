@@ -284,6 +284,61 @@ input[type="file"] {
 .matchup-counter { color: var(--text-muted); font-size: 0.9rem; }
 .convergence-badge { color: var(--text-muted); font-size: 0.9rem; background: var(--bg-card); padding: 0.2rem 0.6rem; border-radius: 4px; }
 
+.matchup-body {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+}
+.matchup-body #matchup-area {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+}
+
+.mini-leaderboard {
+    width: 240px;
+    flex-shrink: 0;
+    border-left: 1px solid var(--border);
+    padding: 1rem;
+    overflow-y: auto;
+    font-size: 0.8rem;
+}
+.mini-leaderboard h3 {
+    font-size: 0.85rem;
+    margin: 0 0 0.75rem 0;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+.mini-leaderboard ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.lb-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.25rem 0;
+    border-bottom: 1px solid var(--border);
+}
+.lb-rank {
+    color: var(--text-muted);
+    width: 2rem;
+    flex-shrink: 0;
+}
+.lb-name {
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.lb-score {
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
 .matchup-container {
     flex: 1;
     display: flex;

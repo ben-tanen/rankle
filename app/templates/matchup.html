@@ -14,8 +14,23 @@
         <button class="btn btn-ghost" onclick="toggleStats()">Stats</button>
     </div>
 
-    <div id="matchup-area">
-        {% include "partials/matchup_content.html" %}
+    <div class="matchup-body">
+        <div id="matchup-area">
+            {% include "partials/matchup_content.html" %}
+        </div>
+
+        <aside class="mini-leaderboard" id="mini-leaderboard">
+            <h3>Leaderboard</h3>
+            <ol>
+                {% for item in leaderboard %}
+                <li class="lb-row">
+                    <span class="lb-rank">#{{ item.rank }}</span>
+                    <span class="lb-name">{{ item.name }}</span>
+                    <span class="lb-score">{{ item.score }}</span>
+                </li>
+                {% endfor %}
+            </ol>
+        </aside>
     </div>
 
     <!-- Stats overlay -->
