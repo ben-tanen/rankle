@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ tournament.name }} — Rankle{% endblock %}
+
+{% block body %}
+<div class="container">
+    <header class="page-header">
+        <a href="/" class="back-link">&larr; Home</a>
+        <h1>{{ tournament.name }}</h1>
+        {% if tournament.description %}
+        <p class="subtitle">{{ tournament.description }}</p>
+        {% endif %}
+    </header>
+
+    <div class="detail-stats">
+        <div class="stat-card">
+            <span class="stat-value">{{ item_count }}</span>
+            <span class="stat-label">Items</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-value">{{ matchup_count }}</span>
+            <span class="stat-label">Matchups</span>
+        </div>
+        <div class="stat-card">
+            <span class="stat-value badge-{{ tournament.scoring_mode }}">{{ tournament.scoring_mode }}</span>
+            <span class="stat-label">Scoring</span>
+        </div>
+    </div>
+
+    <div class="detail-actions">
+        <a href="/tournaments/{{ tournament.id }}/matchup" class="btn btn-primary btn-large">Start Matchups</a>
+        <a href="/tournaments/{{ tournament.id }}/export" class="btn btn-secondary btn-large">Export CSV</a>
+        <a href="/tournaments/{{ tournament.id }}/edit" class="btn btn-secondary btn-large">Edit</a>
+    </div>
+
+    <section class="add-items-section">
+        <h2>Add More Items</h2>
+        <form action="/tournaments/{{ tournament.id }}/items" method="post" enctype="multipart/form-data" class="form form-inline">
+            <input type="file" name="items_file" accept=".csv,.json" required>
+            <button type="submit" class="btn btn-secondary">Add Items</button>
+        </form>
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Edit {{ tournament.name }} — Rankle{% endblock %}
+
+{% block body %}
+<div class="container">
+    <header class="page-header">
+        <a href="/tournaments/{{ tournament.id }}" class="back-link">&larr; Back</a>
+        <h1>Edit Tournament</h1>
+    </header>
+
+    <form action="/tournaments/{{ tournament.id }}/edit" method="post" class="form">
+        <div class="form-group">
+            <label for="name">Name</label>
+            <input type="text" id="name" name="name" required value="{{ tournament.name }}">
+        </div>
+
+        <div class="form-group">
+            <label for="description">Description <span class="optional">(optional)</span></label>
+            <input type="text" id="description" name="description" value="{{ tournament.description or '' }}">
+        </div>
+
+        <div class="form-group">
+            <label>Template Format</label>
+            <div class="radio-group radio-group-inline">
+                <label class="radio-label">
+                    <input type="radio" name="template_format" value="markdown" {{ 'checked' if tournament.template_format == 'markdown' else '' }}>
+                    <span>Markdown</span>
+                </label>
+                <label class="radio-label">
+                    <input type="radio" name="template_format" value="html" {{ 'checked' if tournament.template_format == 'html' else '' }}>
+                    <span>HTML</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="display_template">Display Template</label>
+            <textarea id="display_template" name="display_template" rows="8" class="mono" required>{{ tournament.display_template }}</textarea>
+        </div>
+
+        {% if sample_data %}
+        <div class="data-preview">
+            <p class="preview-label">Data preview (first {{ sample_data | length }} items)</p>
+            <div class="preview-scroll">
+                <table class="rankings-table">
+                    <thead>
+                        <tr>
+                            {% for col in columns %}
+                            <th>{{ col }}</th>
+                            {% endfor %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in sample_data %}
+                        <tr>
+                            {% for col in columns %}
+                            <td>{{ row[col] or '' }}</td>
+                            {% endfor %}
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        {% endif %}
+
+        <hr class="form-divider">
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+            <a href="/tournaments/{{ tournament.id }}" class="btn btn-secondary">Cancel</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

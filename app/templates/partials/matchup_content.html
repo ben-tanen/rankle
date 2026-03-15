@@ -1,0 +1,40 @@
+{% if is_htmx %}<span id="matchup-counter" hx-swap-oob="true">{{ matchup_count }} matchups</span>{% endif %}
+<div class="matchup-container">
+    <div class="matchup-cards">
+        <div class="matchup-card card-a">
+            {{ rendered_a | safe }}
+        </div>
+        <div class="matchup-vs">VS</div>
+        <div class="matchup-card card-b">
+            {{ rendered_b | safe }}
+        </div>
+    </div>
+
+    <div class="matchup-footer">
+        {% if tournament.scoring_mode == 'granular' %}
+        <form hx-post="/tournaments/{{ tournament.id }}/matchups" hx-target="#matchup-area" hx-swap="innerHTML">
+            <input type="hidden" name="item_a_id" value="{{ item_a.id }}">
+            <input type="hidden" name="item_b_id" value="{{ item_b.id }}">
+            <div class="btn-row granular">
+                <button type="submit" name="outcome" value="1.0" class="btn btn-a btn-strong">Strong Left</button>
+                <button type="submit" name="outcome" value="0.75" class="btn btn-a btn-weak">Lean Left</button>
+                <button type="submit" name="outcome" value="0.5" class="btn btn-draw">Draw</button>
+                <button type="submit" name="outcome" value="0.25" class="btn btn-b btn-weak">Lean Right</button>
+                <button type="submit" name="outcome" value="0.0" class="btn btn-b btn-strong">Strong Right</button>
+            </div>
+        </form>
+        {% else %}
+        <form hx-post="/tournaments/{{ tournament.id }}/matchups" hx-target="#matchup-area" hx-swap="innerHTML">
+            <input type="hidden" name="item_a_id" value="{{ item_a.id }}">
+            <input type="hidden" name="item_b_id" value="{{ item_b.id }}">
+            <div class="btn-row binary">
+                <button type="submit" name="outcome" value="1.0" class="btn btn-a btn-large">Pick Left</button>
+                <button type="submit" name="outcome" value="0.0" class="btn btn-b btn-large">Pick Right</button>
+            </div>
+        </form>
+        {% endif %}
+
+        <a hx-get="/tournaments/{{ tournament.id }}/next-matchup" hx-target="#matchup-area" hx-swap="innerHTML"
+           class="btn btn-ghost btn-skip">Skip</a>
+    </div>
+</div>

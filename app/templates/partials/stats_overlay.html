@@ -1,0 +1,84 @@
+<div class="stats-tabs">
+    <button class="tab active" onclick="showTab('rankings')">Rankings</button>
+    <button class="tab" onclick="showTab('chart')">Bump Chart</button>
+    <button class="tab" onclick="showTab('metrics')">Metrics</button>
+</div>
+
+<!-- Rankings tab -->
+<div id="tab-rankings" class="tab-content active">
+    <table class="rankings-table">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Name</th>
+                <th>Score</th>
+                <th>Matchups</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in rankings %}
+            <tr>
+                <td class="rank">{{ item.rank }}</td>
+                <td>{{ item.name }}</td>
+                <td>{{ item.score }}</td>
+                <td>{{ item.matchup_count }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- Bump chart tab -->
+<div id="tab-chart" class="tab-content" style="display:none;">
+    <div id="bump-chart"></div>
+    <p class="chart-hint" id="chart-hint">Loading chart data...</p>
+</div>
+
+<!-- Metrics tab -->
+<div id="tab-metrics" class="tab-content" style="display:none;">
+    <div class="metrics-grid">
+        <div class="metric-card">
+            <span class="metric-value">{{ total_matchups }}</span>
+            <span class="metric-label">Total Matchups</span>
+        </div>
+        <div class="metric-card">
+            <span class="metric-value">{{ matchup_counts.min_mc | int }}</span>
+            <span class="metric-label">Min per Item</span>
+        </div>
+        <div class="metric-card">
+            <span class="metric-value">{{ matchup_counts.avg_mc | round(1) }}</span>
+            <span class="metric-label">Avg per Item</span>
+        </div>
+        <div class="metric-card">
+            <span class="metric-value">{{ matchup_counts.max_mc | int }}</span>
+            <span class="metric-label">Max per Item</span>
+        </div>
+    </div>
+
+    {% if stability.stable_pct is not none %}
+    <div class="convergence-card">
+        <div class="convergence-value">{{ stability.stable_pct }}%</div>
+        <div class="convergence-label">{{ stability.message }}</div>
+    </div>
+    {% else %}
+    <div class="convergence-card muted">
+        <div class="convergence-label">{{ stability.message }}</div>
+    </div>
+    {% endif %}
+
+    {% if movers %}
+    <h3>Biggest Movers (last 20 matchups)</h3>
+    <div class="movers-list">
+        {% for m in movers %}
+        <div class="mover-row">
+            <span class="mover-name">{{ m.name }}</span>
+            <span class="mover-rank">#{{ m.current_rank }}</span>
+            <span class="mover-change {% if m.change > 0 %}up{% else %}down{% endif %}">
+                {% if m.change > 0 %}&uarr;{% else %}&darr;{% endif %} {{ m.change | abs }}
+            </span>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+

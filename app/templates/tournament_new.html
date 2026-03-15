@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}New Tournament — Rankle{% endblock %}
+
+{% block body %}
+<div class="container">
+    <header class="page-header">
+        <a href="/" class="back-link">&larr; Home</a>
+        <h1>New Tournament</h1>
+    </header>
+
+    <form action="/tournaments" method="post" enctype="multipart/form-data" class="form">
+        <div class="form-group">
+            <label for="name">Name</label>
+            <input type="text" id="name" name="name" required placeholder="My Song Rankings">
+        </div>
+
+        <div class="form-group">
+            <label for="description">Description <span class="optional">(optional)</span></label>
+            <input type="text" id="description" name="description" placeholder="Ranking all my saved songs">
+        </div>
+
+        <div class="form-group">
+            <label>Scoring Mode</label>
+            <div class="radio-group">
+                <label class="radio-label">
+                    <input type="radio" name="scoring_mode" value="binary" checked>
+                    <span>Binary</span>
+                    <span class="radio-description">Pick a winner — left or right</span>
+                </label>
+                <label class="radio-label">
+                    <input type="radio" name="scoring_mode" value="granular">
+                    <span>Granular (1-5)</span>
+                    <span class="radio-description">Strong/weak wins, draws</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Template Format</label>
+            <div class="radio-group radio-group-inline">
+                <label class="radio-label">
+                    <input type="radio" name="template_format" value="markdown" checked onchange="updateTemplateHint()">
+                    <span>Markdown</span>
+                </label>
+                <label class="radio-label">
+                    <input type="radio" name="template_format" value="html" onchange="updateTemplateHint()">
+                    <span>HTML</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label for="display_template">Display Template</label>
+            <textarea id="display_template" name="display_template" rows="8" class="mono" required>{% raw %}### {{ item.name }}
+{{ item.artist }}{% endraw %}</textarea>
+            <p class="form-hint" id="template-hint">Use <code>{% raw %}{{ item.column_name }}{% endraw %}</code> to reference CSV/JSON columns.</p>
+        </div>
+
+        <div class="form-group">
+            <label for="items_file">Items File <span class="optional">(CSV or JSON)</span></label>
+            <input type="file" id="items_file" name="items_file" accept=".csv,.json" required>
+            <p class="form-hint">Include a <code>starting_score</code> column to set initial ratings.</p>
+            <div id="data-preview" class="data-preview" style="display:none;"></div>
+        </div>
+
+        <button type="submit" class="btn btn-primary">Create Tournament</button>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{% raw %}<script>
+function renderPreviewTable(columns, rows) {
+    const preview = document.getElementById('data-preview');
+    if (columns.length === 0) { preview.style.display = 'none'; return; }
+
+    let html = '<p class="preview-label">Data preview (' + rows.length + ' of first rows shown)</p>';
+    html += '<div class="preview-scroll"><table class="rankings-table"><thead><tr>';
+    columns.forEach(c => html += `<th>${c}</th>`);
+    html += '</tr></thead><tbody>';
+    rows.forEach(row => {
+        html += '<tr>';
+        columns.forEach(c => html += `<td>${row[c] || ''}</td>`);
+        html += '</tr>';
+    });
+    html += '</tbody></table></div>';
+    preview.innerHTML = html;
+    preview.style.display = 'block';
+}
+
+function getTemplateFormat() {
+    return document.querySelector('input[name="template_format"]:checked').value;
+}
+
+function generateTemplate(columns) {
+    const displayCols = columns.filter(c => c !== 'starting_score');
+    if (displayCols.length === 0) return null;
+    const fmt = getTemplateFormat();
+    if (fmt === 'markdown') {
+        let tmpl = `### {{ item.${displayCols[0]} }}`;
+        for (let i = 1; i < displayCols.length; i++) {
+            tmpl += `\n{{ item.${displayCols[i]} }}`;
+        }
+        return tmpl;
+    } else {
+        let tmpl = `<h3>{{ item.${displayCols[0]} }}</h3>`;
+        for (let i = 1; i < displayCols.length; i++) {
+            tmpl += `\n<p>{{ item.${displayCols[i]} }}</p>`;
+        }
+        return tmpl;
+    }
+}
+
+function updateTemplateHint() {
+    // regenerate template if file is already selected
+    const fileInput = document.getElementById('items_file');
+    if (fileInput.files.length > 0) {
+        fileInput.dispatchEvent(new Event('change'));
+    }
+}
+
+function parseCSVRows(text, maxRows) {
+    const lines = text.split('\n').filter(l => l.trim());
+    const columns = lines[0].split(',').map(c => c.trim().replace(/^"|"$/g, ''));
+    const rows = [];
+    for (let i = 1; i < Math.min(lines.length, maxRows + 1); i++) {
+        const values = lines[i].split(',').map(v => v.trim().replace(/^"|"$/g, ''));
+        const row = {};
+        columns.forEach((c, j) => row[c] = values[j] || '');
+        rows.push(row);
+    }
+    return { columns, rows };
+}
+
+document.getElementById('items_file').addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const textarea = document.getElementById('display_template');
+
+    if (file.name.endsWith('.csv')) {
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            const { columns, rows } = parseCSVRows(evt.target.result, 5);
+            const tmpl = generateTemplate(columns);
+            if (tmpl) textarea.value = tmpl;
+            renderPreviewTable(columns, rows);
+        };
+        reader.readAsText(file);
+    } else if (file.name.endsWith('.json')) {
+        const reader = new FileReader();
+        reader.onload = function(evt) {
+            try {
+                let data = JSON.parse(evt.target.result);
+                if (!Array.isArray(data)) data = [data];
+                const columns = Object.keys(data[0]);
+                const rows = data.slice(0, 5);
+                const tmpl = generateTemplate(columns);
+                if (tmpl) textarea.value = tmpl;
+                renderPreviewTable(columns, rows);
+            } catch (e) {}
+        };
+        reader.readAsText(file);
+    }
+});
+</script>{% endraw %}
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Rankle — Home{% endblock %}
+
+{% block body %}
+<div class="container">
+    <header class="home-header">
+        <h1>Rankle</h1>
+        <p class="subtitle">Rank anything through pairwise matchups</p>
+        <a href="/tournaments/new" class="btn btn-primary">New Tournament</a>
+    </header>
+
+    {% if tournaments %}
+    <div class="tournament-grid">
+        {% for t in tournaments %}
+        <a href="/tournaments/{{ t.id }}" class="tournament-card">
+            <h3>{{ t.name }}</h3>
+            <p class="card-description">{{ t.description or 'No description' }}</p>
+            <div class="card-stats">
+                <span>{{ t.item_count }} items</span>
+                <span>{{ t.matchup_count }} matchups</span>
+                <span class="badge badge-{{ t.scoring_mode }}">{{ t.scoring_mode }}</span>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <p>No tournaments yet. Create one to get started.</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

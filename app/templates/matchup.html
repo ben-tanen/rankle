@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Matchup — {{ tournament.name }}{% endblock %}
+
+{% block head %}
+<script src="https://d3js.org/d3.v7.min.js"></script>
+{% endblock %}
+
+{% block body %}
+<div class="matchup-page">
+    <div class="matchup-header">
+        <a href="/tournaments/{{ tournament.id }}" class="back-link">&larr; {{ tournament.name }}</a>
+        <span class="matchup-counter" id="matchup-counter">{{ matchup_count }} matchups</span>
+        <button class="btn btn-ghost" onclick="toggleStats()">Stats</button>
+    </div>
+
+    <div id="matchup-area">
+        {% include "partials/matchup_content.html" %}
+    </div>
+
+    <!-- Stats overlay -->
+    <div id="stats-overlay" class="stats-overlay hidden">
+        <div class="stats-overlay-content">
+            <div class="stats-header">
+                <h2>Tournament Stats</h2>
+                <button class="btn btn-ghost" onclick="toggleStats()">&times; Close</button>
+            </div>
+            <div id="stats-body">
+                <p class="loading">Loading stats...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/js/bump-chart.js"></script>
+<script>
+function showTab(name) {
+    document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+    document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+    document.getElementById('tab-' + name).style.display = 'block';
+    event.target.classList.add('active');
+}
+
+function toggleStats() {
+    const overlay = document.getElementById('stats-overlay');
+    const isHidden = overlay.classList.contains('hidden');
+    if (isHidden) {
+        overlay.classList.remove('hidden');
+        // load stats content
+        fetch('/tournaments/{{ tournament.id }}/stats')
+            .then(r => r.text())
+            .then(html => {
+                document.getElementById('stats-body').innerHTML = html;
+                // load bump chart data
+                fetch('/api/tournaments/{{ tournament.id }}/rank-history')
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.length > 0 && data[0].ranks.length > 1) {
+                            renderBumpChart(data, '#bump-chart');
+                        }
+                    });
+            });
+    } else {
+        overlay.classList.add('hidden');
+    }
+}
+
+const scoringMode = '{{ tournament.scoring_mode }}';
+
+document.addEventListener('keydown', function(e) {
+    // ignore when stats overlay is open
+    if (!document.getElementById('stats-overlay').classList.contains('hidden')) return;
+
+    const form = document.querySelector('#matchup-area form');
+    if (!form) return;
+
+    let outcome = null;
+
+    if (scoringMode === 'binary') {
+        if (e.key === 'ArrowLeft') outcome = '1.0';
+        else if (e.key === 'ArrowRight') outcome = '0.0';
+    } else {
+        if (e.key === '1') outcome = '1.0';
+        else if (e.key === '2') outcome = '0.75';
+        else if (e.key === '3') outcome = '0.5';
+        else if (e.key === '4') outcome = '0.25';
+        else if (e.key === '5') outcome = '0.0';
+    }
+
+    if (outcome !== null) {
+        e.preventDefault();
+        const btn = form.querySelector(`button[value="${outcome}"]`);
+        if (btn) btn.click();
+    }
+});
+</script>
+{% endblock %}
