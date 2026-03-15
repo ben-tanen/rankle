@@ -51,6 +51,22 @@
         </div>
     </div>
 
+    {% if excluded_items %}
+    <section class="excluded-section">
+        <h2>Excluded Items <span class="excluded-count">{{ excluded_items | length }}</span></h2>
+        <div class="excluded-list">
+            {% for item in excluded_items %}
+            <div class="excluded-row">
+                <span class="excluded-name">{{ item.name }}</span>
+                <form action="/tournaments/{{ tournament.id }}/items/{{ item.id }}/include" method="post" style="display:inline">
+                    <button type="submit" class="btn btn-ghost btn-sm">Re-include</button>
+                </form>
+            </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
     <section class="danger-zone">
         <h2>Danger Zone</h2>
         <div class="danger-actions">

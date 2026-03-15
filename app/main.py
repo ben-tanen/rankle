@@ -64,7 +64,7 @@ async def home(request: Request):
                COUNT(DISTINCT i.id) as item_count,
                COUNT(DISTINCT m.id) as matchup_count
         FROM tournaments t
-        LEFT JOIN items i ON i.tournament_id = t.id
+        LEFT JOIN items i ON i.tournament_id = t.id AND i.excluded = 0
         LEFT JOIN matchups m ON m.tournament_id = t.id
         GROUP BY t.id
         ORDER BY t.updated_at DESC
@@ -120,18 +120,28 @@ async def tournament_detail(request: Request, tournament_id: int):
         "SELECT * FROM tournaments WHERE id = ?", (tournament_id,)
     ).fetchone()
     item_count = db.execute(
-        "SELECT COUNT(*) as cnt FROM items WHERE tournament_id = ?", (tournament_id,)
+        "SELECT COUNT(*) as cnt FROM items WHERE tournament_id = ? AND excluded = 0", (tournament_id,)
     ).fetchone()["cnt"]
     matchup_count = db.execute(
         "SELECT COUNT(*) as cnt FROM matchups WHERE tournament_id = ?",
         (tournament_id,),
     ).fetchone()["cnt"]
+    excluded_items = db.execute(
+        "SELECT id, data FROM items WHERE tournament_id = ? AND excluded = 1 ORDER BY mu DESC",
+        (tournament_id,),
+    ).fetchall()
+    excluded = []
+    for item in excluded_items:
+        data = json.loads(item["data"])
+        name = next((v for v in data.values() if isinstance(v, str)), f"Item {item['id']}")
+        excluded.append({"id": item["id"], "name": name})
     db.close()
     return templates.TemplateResponse("tournament_detail.html", {
         "request": request,
         "tournament": tournament,
         "item_count": item_count,
         "matchup_count": matchup_count,
+        "excluded_items": excluded,
     })
 
 
@@ -220,6 +230,50 @@ async def add_items(tournament_id: int, items_file: UploadFile = File(...)):
     return RedirectResponse(f"/tournaments/{tournament_id}", status_code=303)
 
 
+@app.post("/tournaments/{tournament_id}/items/{item_id}/exclude")
+async def exclude_item(request: Request, tournament_id: int, item_id: int):
+    db = get_db()
+    db.execute("UPDATE items SET excluded = 1 WHERE id = ? AND tournament_id = ?", (item_id, tournament_id))
+    db.commit()
+
+    # if called from HTMX (matchup page), return next matchup
+    if request.headers.get("HX-Request"):
+        tournament = db.execute("SELECT * FROM tournaments WHERE id = ?", (tournament_id,)).fetchone()
+        matchup_count = db.execute(
+            "SELECT COUNT(*) as cnt FROM matchups WHERE tournament_id = ?", (tournament_id,)
+        ).fetchone()["cnt"]
+        item_a, item_b, rendered_a, rendered_b = _get_next_matchup(
+            db, tournament_id, tournament["display_template"], tournament["template_format"]
+        )
+        convergence_pct = _convergence_pct(db, tournament_id)
+        leaderboard = _mini_leaderboard(db, tournament_id)
+        db.close()
+        return templates.TemplateResponse("partials/matchup_content.html", {
+            "request": request,
+            "tournament": tournament,
+            "item_a": item_a,
+            "item_b": item_b,
+            "rendered_a": rendered_a,
+            "rendered_b": rendered_b,
+            "matchup_count": matchup_count,
+            "convergence_pct": convergence_pct,
+            "leaderboard": leaderboard,
+            "is_htmx": True,
+        })
+
+    db.close()
+    return RedirectResponse(f"/tournaments/{tournament_id}", status_code=303)
+
+
+@app.post("/tournaments/{tournament_id}/items/{item_id}/include")
+async def include_item(tournament_id: int, item_id: int):
+    db = get_db()
+    db.execute("UPDATE items SET excluded = 0 WHERE id = ? AND tournament_id = ?", (item_id, tournament_id))
+    db.commit()
+    db.close()
+    return RedirectResponse(f"/tournaments/{tournament_id}", status_code=303)
+
+
 def _insert_items(db, tournament_id: int, items: list[dict]):
     """Insert items into the DB, handling optional starting_score."""
     for item in items:
@@ -240,7 +294,7 @@ def _insert_items(db, tournament_id: int, items: list[dict]):
 def _convergence_pct(db, tournament_id: int) -> int:
     """Compute rating confidence as a percentage based on average sigma reduction."""
     row = db.execute(
-        "SELECT AVG(sigma) as avg_sigma FROM items WHERE tournament_id = ?",
+        "SELECT AVG(sigma) as avg_sigma FROM items WHERE tournament_id = ? AND excluded = 0",
         (tournament_id,),
     ).fetchone()
     avg_sigma = row["avg_sigma"] or ts.env.sigma
@@ -250,7 +304,7 @@ def _convergence_pct(db, tournament_id: int) -> int:
 def _mini_leaderboard(db, tournament_id: int, limit: int = 20) -> list[dict]:
     """Get top N items for the mini leaderboard."""
     items = db.execute(
-        "SELECT * FROM items WHERE tournament_id = ? ORDER BY mu DESC LIMIT ?",
+        "SELECT * FROM items WHERE tournament_id = ? AND excluded = 0 ORDER BY mu DESC LIMIT ?",
         (tournament_id, limit),
     ).fetchall()
     leaderboard = []
@@ -416,7 +470,7 @@ def _get_next_matchup(db, tournament_id: int, display_template: str, template_fo
     items = [
         {"id": row["id"], "mu": row["mu"], "sigma": row["sigma"], "matchup_count": row["matchup_count"]}
         for row in db.execute(
-            "SELECT id, mu, sigma, matchup_count FROM items WHERE tournament_id = ?", (tournament_id,)
+            "SELECT id, mu, sigma, matchup_count FROM items WHERE tournament_id = ? AND excluded = 0", (tournament_id,)
         ).fetchall()
     ]
 
@@ -453,7 +507,7 @@ async def stats_overlay(request: Request, tournament_id: int):
 
     # current rankings
     items = db.execute(
-        "SELECT * FROM items WHERE tournament_id = ? ORDER BY mu DESC",
+        "SELECT * FROM items WHERE tournament_id = ? AND excluded = 0 ORDER BY mu DESC",
         (tournament_id,),
     ).fetchall()
     rankings = []
@@ -472,7 +526,7 @@ async def stats_overlay(request: Request, tournament_id: int):
 
     # convergence metrics
     matchup_counts = db.execute(
-        "SELECT MIN(matchup_count) as min_mc, AVG(matchup_count) as avg_mc, MAX(matchup_count) as max_mc FROM items WHERE tournament_id = ?",
+        "SELECT MIN(matchup_count) as min_mc, AVG(matchup_count) as avg_mc, MAX(matchup_count) as max_mc FROM items WHERE tournament_id = ? AND excluded = 0",
         (tournament_id,),
     ).fetchone()
 
@@ -535,7 +589,7 @@ async def rank_history_api(tournament_id: int):
     db = get_db()
 
     items = db.execute(
-        "SELECT id, data, mu, sigma FROM items WHERE tournament_id = ?", (tournament_id,)
+        "SELECT id, data, mu, sigma FROM items WHERE tournament_id = ? AND excluded = 0", (tournament_id,)
     ).fetchall()
     matchups = db.execute(
         "SELECT * FROM matchups WHERE tournament_id = ? ORDER BY id ASC",
@@ -625,7 +679,7 @@ async def export_csv(tournament_id: int):
         "SELECT * FROM tournaments WHERE id = ?", (tournament_id,)
     ).fetchone()
     items = db.execute(
-        "SELECT * FROM items WHERE tournament_id = ? ORDER BY mu DESC",
+        "SELECT * FROM items WHERE tournament_id = ? AND excluded = 0 ORDER BY mu DESC",
         (tournament_id,),
     ).fetchall()
     db.close()
@@ -681,14 +735,14 @@ def _compute_rank_stability(db, tournament_id: int, k: int, window: int = 50) ->
 
     # current top K
     current_top = db.execute(
-        "SELECT id FROM items WHERE tournament_id = ? ORDER BY mu DESC LIMIT ?",
+        "SELECT id FROM items WHERE tournament_id = ? AND excluded = 0 ORDER BY mu DESC LIMIT ?",
         (tournament_id, k),
     ).fetchall()
     current_top_ids = {row["id"] for row in current_top}
 
     # reconstruct ratings at (total_matchups - window)
     items = db.execute(
-        "SELECT id, mu FROM items WHERE tournament_id = ?", (tournament_id,)
+        "SELECT id, mu FROM items WHERE tournament_id = ? AND excluded = 0", (tournament_id,)
     ).fetchall()
     mu_at_cutoff = {item["id"]: item["mu"] for item in items}
 
@@ -718,7 +772,7 @@ def _compute_rank_stability(db, tournament_id: int, k: int, window: int = 50) ->
 def _compute_biggest_movers(db, tournament_id: int, last_n: int = 20) -> list[dict]:
     """Find items with biggest rank changes in last N matchups."""
     items = db.execute(
-        "SELECT id, data, mu FROM items WHERE tournament_id = ?", (tournament_id,)
+        "SELECT id, data, mu FROM items WHERE tournament_id = ? AND excluded = 0", (tournament_id,)
     ).fetchall()
 
     total = db.execute(

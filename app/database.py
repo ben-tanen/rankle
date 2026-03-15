@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS items (
     mu REAL NOT NULL DEFAULT 25.0,
     sigma REAL NOT NULL DEFAULT 8.333,
     matchup_count INTEGER NOT NULL DEFAULT 0,
+    excluded INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -60,7 +61,11 @@ def init_db():
     conn = get_db()
     conn.executescript(SCHEMA)
     # migrate: add template_format if missing (for existing DBs)
-    cols = [row[1] for row in conn.execute("PRAGMA table_info(tournaments)").fetchall()]
-    if "template_format" not in cols:
+    t_cols = [row[1] for row in conn.execute("PRAGMA table_info(tournaments)").fetchall()]
+    if "template_format" not in t_cols:
         conn.execute("ALTER TABLE tournaments ADD COLUMN template_format TEXT NOT NULL DEFAULT 'html'")
+    # migrate: add excluded flag to items
+    i_cols = [row[1] for row in conn.execute("PRAGMA table_info(items)").fetchall()]
+    if "excluded" not in i_cols:
+        conn.execute("ALTER TABLE items ADD COLUMN excluded INTEGER NOT NULL DEFAULT 0")
     conn.close()
