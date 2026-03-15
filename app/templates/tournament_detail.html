@@ -39,5 +39,19 @@
             <button type="submit" class="btn btn-secondary">Add Items</button>
         </form>
     </section>
+
+    <section class="danger-zone">
+        <h2>Danger Zone</h2>
+        <div class="danger-actions">
+            <form action="/tournaments/{{ tournament.id }}/reset" method="post" onsubmit="return confirm('Reset all matchups and ratings? This cannot be undone.')">
+                <button type="submit" class="btn btn-danger">Reset Matchups</button>
+                <span class="danger-hint">Clear all matchup history and reset ratings to defaults</span>
+            </form>
+            <form action="/tournaments/{{ tournament.id }}/delete" method="post" onsubmit="return confirm('Delete this tournament and all its data? This cannot be undone.')">
+                <button type="submit" class="btn btn-danger">Delete Tournament</button>
+                <span class="danger-hint">Permanently remove this tournament, items, and matchups</span>
+            </form>
+        </div>
+    </section>
 </div>
 {% endblock %}

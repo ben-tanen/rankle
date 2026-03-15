@@ -173,6 +173,42 @@ async def update_tournament(
     return RedirectResponse(f"/tournaments/{tournament_id}", status_code=303)
 
 
+@app.post("/tournaments/{tournament_id}/delete")
+async def delete_tournament(tournament_id: int):
+    db = get_db()
+    db.execute("DELETE FROM tournaments WHERE id = ?", (tournament_id,))
+    db.commit()
+    db.close()
+    return RedirectResponse("/", status_code=303)
+
+
+@app.post("/tournaments/{tournament_id}/reset")
+async def reset_tournament(tournament_id: int):
+    db = get_db()
+    db.execute("DELETE FROM matchups WHERE tournament_id = ?", (tournament_id,))
+
+    # reset ratings, restoring starting_score if present
+    items = db.execute(
+        "SELECT id, data FROM items WHERE tournament_id = ?", (tournament_id,)
+    ).fetchall()
+    for item in items:
+        data = json.loads(item["data"])
+        starting_score = None
+        try:
+            starting_score = float(data.get("starting_score"))
+        except (ValueError, TypeError):
+            pass
+        mu, sigma = ts.create_rating(starting_score)
+        db.execute(
+            "UPDATE items SET mu = ?, sigma = ?, matchup_count = 0 WHERE id = ?",
+            (mu, sigma, item["id"]),
+        )
+
+    db.commit()
+    db.close()
+    return RedirectResponse(f"/tournaments/{tournament_id}", status_code=303)
+
+
 @app.post("/tournaments/{tournament_id}/items")
 async def add_items(tournament_id: int, items_file: UploadFile = File(...)):
     db = get_db()
@@ -190,9 +226,9 @@ def _insert_items(db, tournament_id: int, items: list[dict]):
         starting_score = None
         if "starting_score" in item:
             try:
-                starting_score = float(item.pop("starting_score"))
+                starting_score = float(item["starting_score"])
             except (ValueError, TypeError):
-                item.pop("starting_score", None)
+                pass
 
         mu, sigma = ts.create_rating(starting_score)
         db.execute(
