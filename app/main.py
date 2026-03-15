@@ -446,11 +446,6 @@ async def stats_overlay(request: Request, tournament_id: int):
         })
 
     # convergence metrics
-    total_matchups = db.execute(
-        "SELECT COUNT(*) as cnt FROM matchups WHERE tournament_id = ?",
-        (tournament_id,),
-    ).fetchone()["cnt"]
-
     matchup_counts = db.execute(
         "SELECT MIN(matchup_count) as min_mc, AVG(matchup_count) as avg_mc, MAX(matchup_count) as max_mc FROM items WHERE tournament_id = ?",
         (tournament_id,),
@@ -477,12 +472,25 @@ async def stats_overlay(request: Request, tournament_id: int):
 
     convergence_pct = _convergence_pct(db, tournament_id)
 
+    # decisiveness: % of matchups with a clear winner (non-draw)
+    total_matchups = db.execute(
+        "SELECT COUNT(*) as cnt FROM matchups WHERE tournament_id = ?",
+        (tournament_id,),
+    ).fetchone()["cnt"]
+    decisive_count = db.execute(
+        "SELECT COUNT(*) as cnt FROM matchups WHERE tournament_id = ? AND outcome != 0.5",
+        (tournament_id,),
+    ).fetchone()["cnt"]
+    decisiveness_pct = round(decisive_count / total_matchups * 100) if total_matchups > 0 else 0
+
+    # score spread: difference between #1 and last place mu
+    score_spread = round(rankings[0]["score"] - rankings[-1]["score"], 1) if len(rankings) >= 2 else 0
+
     db.close()
     return templates.TemplateResponse("partials/stats_overlay.html", {
         "request": request,
         "tournament": tournament,
         "rankings": rankings,
-        "total_matchups": total_matchups,
         "matchup_counts": matchup_counts,
         "stability": stability,
         "top_k": k,
@@ -491,6 +499,8 @@ async def stats_overlay(request: Request, tournament_id: int):
         "total_pairs": total_pairs,
         "pairs_pct": pairs_pct,
         "convergence_pct": convergence_pct,
+        "decisiveness_pct": decisiveness_pct,
+        "score_spread": score_spread,
     })
 
 

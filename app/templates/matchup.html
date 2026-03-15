@@ -19,7 +19,7 @@
     </div>
 
     <!-- Stats overlay -->
-    <div id="stats-overlay" class="stats-overlay hidden">
+    <div id="stats-overlay" class="stats-overlay hidden" onclick="if(event.target===this)toggleStats()">
         <div class="stats-overlay-content">
             <div class="stats-header">
                 <h2>Tournament Stats</h2>
@@ -37,11 +37,20 @@
 {% block scripts %}
 <script src="/static/js/bump-chart.js"></script>
 <script>
+let _bumpChartData = null;
+let _bumpChartRendered = false;
+
 function showTab(name) {
     document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
     document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
     document.getElementById('tab-' + name).style.display = 'block';
     event.target.classList.add('active');
+
+    // render bump chart on first tab show (needs visible container for width)
+    if (name === 'chart' && _bumpChartData && !_bumpChartRendered) {
+        _bumpChartRendered = true;
+        renderBumpChart(_bumpChartData, '#bump-chart');
+    }
 }
 
 function toggleStats() {
@@ -49,17 +58,18 @@ function toggleStats() {
     const isHidden = overlay.classList.contains('hidden');
     if (isHidden) {
         overlay.classList.remove('hidden');
+        _bumpChartRendered = false;
         // load stats content
         fetch('/tournaments/{{ tournament.id }}/stats')
             .then(r => r.text())
             .then(html => {
                 document.getElementById('stats-body').innerHTML = html;
-                // load bump chart data
+                // load bump chart data (render deferred until tab shown)
                 fetch('/api/tournaments/{{ tournament.id }}/rank-history')
                     .then(r => r.json())
                     .then(data => {
                         if (data.length > 0 && data[0].ranks.length > 1) {
-                            renderBumpChart(data, '#bump-chart');
+                            _bumpChartData = data;
                         }
                     });
             });
@@ -71,7 +81,13 @@ function toggleStats() {
 const scoringMode = '{{ tournament.scoring_mode }}';
 
 document.addEventListener('keydown', function(e) {
-    // ignore when stats overlay is open
+    // close stats overlay on Escape
+    if (e.key === 'Escape' && !document.getElementById('stats-overlay').classList.contains('hidden')) {
+        toggleStats();
+        return;
+    }
+
+    // ignore matchup keys when stats overlay is open
     if (!document.getElementById('stats-overlay').classList.contains('hidden')) return;
 
     const form = document.querySelector('#matchup-area form');
