@@ -159,6 +159,9 @@ a:hover { color: var(--accent-hover); }
     gap: 1rem;
     margin-bottom: 2.5rem;
 }
+.detail-actions-primary {
+    grid-column: 1 / -1;
+}
 .detail-actions .btn { width: 100%; text-align: center; display: flex; align-items: center; justify-content: center; }
 
 .add-items-section { border-top: 1px solid var(--border); padding-top: 1.5rem; padding-bottom: 0.5rem; }
@@ -661,6 +664,27 @@ input[type="file"] {
 .mover-change { font-weight: 600; font-size: 0.9rem; }
 .mover-change.up { color: var(--up); }
 .mover-change.down { color: var(--down); }
+
+/* === History tab === */
+.history-table td { font-size: 0.85rem; }
+.history-vs { color: var(--text-dim); text-align: center; width: 2rem; }
+.history-result { font-weight: 600; font-size: 0.8rem; }
+.history-result.result-a { color: #7cb8e0; }
+.history-result.result-b { color: #e07cb8; }
+.history-result.result-draw { color: var(--text-muted); }
+.history-time { color: var(--text-muted); font-size: 0.8rem; white-space: nowrap; }
+.history-actions { width: 2rem; text-align: center; }
+.btn-delete-matchup {
+    background: none;
+    border: none;
+    color: var(--text-dim);
+    font-size: 1.1rem;
+    cursor: pointer;
+    padding: 0.2rem 0.4rem;
+    border-radius: var(--radius);
+    line-height: 1;
+}
+.btn-delete-matchup:hover { color: #c53030; background: rgba(197, 48, 48, 0.15); }
 
 /* === Bump chart === */
 #bump-chart {

@@ -495,6 +495,147 @@ def _get_next_matchup(db, tournament_id: int, display_template: str, template_fo
     return item_a, item_b, rendered_a, rendered_b
 
 
+# --- Delete matchup ---
+
+
+@app.post("/tournaments/{tournament_id}/matchups/{matchup_id}/delete")
+async def delete_matchup(request: Request, tournament_id: int, matchup_id: int):
+    db = get_db()
+
+    # verify matchup exists and belongs to this tournament
+    matchup = db.execute(
+        "SELECT * FROM matchups WHERE id = ? AND tournament_id = ?",
+        (matchup_id, tournament_id),
+    ).fetchone()
+    if not matchup:
+        db.close()
+        return RedirectResponse(f"/tournaments/{tournament_id}", status_code=303)
+
+    # check if this is the most recent matchup (fast path)
+    latest = db.execute(
+        "SELECT id FROM matchups WHERE tournament_id = ? ORDER BY id DESC LIMIT 1",
+        (tournament_id,),
+    ).fetchone()
+
+    if latest and latest["id"] == matchup_id:
+        # fast path: restore before values
+        db.execute(
+            "UPDATE items SET mu = ?, sigma = ?, matchup_count = matchup_count - 1 WHERE id = ?",
+            (matchup["mu_a_before"], matchup["sigma_a_before"], matchup["item_a_id"]),
+        )
+        db.execute(
+            "UPDATE items SET mu = ?, sigma = ?, matchup_count = matchup_count - 1 WHERE id = ?",
+            (matchup["mu_b_before"], matchup["sigma_b_before"], matchup["item_b_id"]),
+        )
+        db.execute("DELETE FROM matchups WHERE id = ?", (matchup_id,))
+    else:
+        # slow path: delete and replay all remaining matchups
+        db.execute("DELETE FROM matchups WHERE id = ?", (matchup_id,))
+        _replay_all_matchups(db, tournament_id)
+
+    db.execute(
+        "UPDATE tournaments SET updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        (tournament_id,),
+    )
+    db.commit()
+
+    # return refreshed stats overlay content if HTMX request
+    if request.headers.get("HX-Request"):
+        db.close()
+        # re-fetch by calling the stats overlay logic
+        return await stats_overlay(request, tournament_id)
+
+    db.close()
+    return RedirectResponse(f"/tournaments/{tournament_id}", status_code=303)
+
+
+def _replay_all_matchups(db, tournament_id: int):
+    """Reset all item ratings and replay all matchups from scratch."""
+    # reset all items to starting ratings
+    items = db.execute(
+        "SELECT id, data FROM items WHERE tournament_id = ?", (tournament_id,)
+    ).fetchall()
+    for item in items:
+        data = json.loads(item["data"])
+        starting_score = None
+        try:
+            starting_score = float(data.get("starting_score"))
+        except (ValueError, TypeError):
+            pass
+        mu, sigma = ts.create_rating(starting_score)
+        db.execute(
+            "UPDATE items SET mu = ?, sigma = ?, matchup_count = 0 WHERE id = ?",
+            (mu, sigma, item["id"]),
+        )
+
+    # replay all remaining matchups in order
+    matchups = db.execute(
+        "SELECT * FROM matchups WHERE tournament_id = ? ORDER BY id ASC",
+        (tournament_id,),
+    ).fetchall()
+
+    # build current ratings lookup
+    current_mu = {}
+    current_sigma = {}
+    for item in items:
+        data = json.loads(item["data"])
+        starting_score = None
+        try:
+            starting_score = float(data.get("starting_score"))
+        except (ValueError, TypeError):
+            pass
+        mu, sigma = ts.create_rating(starting_score)
+        current_mu[item["id"]] = mu
+        current_sigma[item["id"]] = sigma
+
+    for m in matchups:
+        mu_a = current_mu[m["item_a_id"]]
+        sigma_a = current_sigma[m["item_a_id"]]
+        mu_b = current_mu[m["item_b_id"]]
+        sigma_b = current_sigma[m["item_b_id"]]
+
+        result = ts.process_matchup(mu_a, sigma_a, mu_b, sigma_b, m["outcome"])
+
+        # update matchup row with new before/after values
+        db.execute(
+            """UPDATE matchups SET
+               mu_a_before = ?, mu_a_after = ?,
+               mu_b_before = ?, mu_b_after = ?,
+               sigma_a_before = ?, sigma_a_after = ?,
+               sigma_b_before = ?, sigma_b_after = ?
+               WHERE id = ?""",
+            (
+                mu_a, result["mu_a_after"],
+                mu_b, result["mu_b_after"],
+                sigma_a, result["sigma_a_after"],
+                sigma_b, result["sigma_b_after"],
+                m["id"],
+            ),
+        )
+
+        current_mu[m["item_a_id"]] = result["mu_a_after"]
+        current_sigma[m["item_a_id"]] = result["sigma_a_after"]
+        current_mu[m["item_b_id"]] = result["mu_b_after"]
+        current_sigma[m["item_b_id"]] = result["sigma_b_after"]
+
+        # increment matchup counts
+        db.execute(
+            "UPDATE items SET matchup_count = matchup_count + 1 WHERE id = ?",
+            (m["item_a_id"],),
+        )
+        db.execute(
+            "UPDATE items SET matchup_count = matchup_count + 1 WHERE id = ?",
+            (m["item_b_id"],),
+        )
+
+    # set final ratings on items
+    for item_id in current_mu:
+        db.execute(
+            "UPDATE items SET mu = ?, sigma = ? WHERE id = ?",
+            (current_mu[item_id], current_sigma[item_id], item_id),
+        )
+
+
 # --- Stats ---
 
 
@@ -565,6 +706,46 @@ async def stats_overlay(request: Request, tournament_id: int):
     # score spread: difference between #1 and last place mu
     score_spread = round(rankings[0]["score"] - rankings[-1]["score"], 1) if len(rankings) >= 2 else 0
 
+    # matchup history (last 50)
+    history_rows = db.execute(
+        """SELECT m.id, m.item_a_id, m.item_b_id, m.outcome, m.created_at,
+                  ia.data as data_a, ib.data as data_b
+           FROM matchups m
+           JOIN items ia ON ia.id = m.item_a_id
+           JOIN items ib ON ib.id = m.item_b_id
+           WHERE m.tournament_id = ?
+           ORDER BY m.id DESC LIMIT 50""",
+        (tournament_id,),
+    ).fetchall()
+    latest_matchup_id = history_rows[0]["id"] if history_rows else None
+
+    history = []
+    for row in history_rows:
+        data_a = json.loads(row["data_a"])
+        data_b = json.loads(row["data_b"])
+        name_a = next((v for v in data_a.values() if isinstance(v, str)), f"Item {row['item_a_id']}")
+        name_b = next((v for v in data_b.values() if isinstance(v, str)), f"Item {row['item_b_id']}")
+        outcome = row["outcome"]
+        if outcome >= 0.75:
+            result_text = name_a
+            result_class = "result-a"
+        elif outcome <= 0.25:
+            result_text = name_b
+            result_class = "result-b"
+        else:
+            result_text = "Draw"
+            result_class = "result-draw"
+        history.append({
+            "id": row["id"],
+            "name_a": name_a,
+            "name_b": name_b,
+            "result_text": result_text,
+            "result_class": result_class,
+            "outcome": outcome,
+            "created_at": row["created_at"],
+            "is_latest": row["id"] == latest_matchup_id,
+        })
+
     db.close()
     return templates.TemplateResponse("partials/stats_overlay.html", {
         "request": request,
@@ -580,6 +761,7 @@ async def stats_overlay(request: Request, tournament_id: int):
         "convergence_pct": convergence_pct,
         "decisiveness_pct": decisiveness_pct,
         "score_spread": score_spread,
+        "history": history,
     })
 
 

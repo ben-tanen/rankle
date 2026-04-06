@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ tournament.name }} — Rankle{% endblock %}
 
+{% block head %}
+<script src="https://d3js.org/d3.v7.min.js"></script>
+{% endblock %}
+
 {% block body %}
 <div class="container">
     <header class="page-header">
@@ -27,10 +31,24 @@
     </div>
 
     <div class="detail-actions">
-        <a href="/tournaments/{{ tournament.id }}/matchup" class="btn btn-primary btn-large">Start Matchups</a>
+        <a href="/tournaments/{{ tournament.id }}/matchup" class="btn btn-primary btn-large detail-actions-primary">Start Matchups</a>
         <a href="/tournaments/{{ tournament.id }}/edit" class="btn btn-secondary btn-large">Edit Tournament</a>
         <button class="btn btn-secondary btn-large" onclick="document.getElementById('add-items-modal').classList.remove('hidden')">Add Items</button>
+        <button class="btn btn-secondary btn-large" onclick="toggleStats()">Stats</button>
         <a href="/tournaments/{{ tournament.id }}/export" class="btn btn-secondary btn-large">Export Ranking</a>
+    </div>
+
+    <!-- Stats overlay -->
+    <div id="stats-overlay" class="stats-overlay hidden" onclick="if(event.target===this)toggleStats()">
+        <div class="stats-overlay-content">
+            <div class="stats-header">
+                <h2>Tournament Stats</h2>
+                <button class="btn btn-ghost" onclick="toggleStats()">&times; Close</button>
+            </div>
+            <div id="stats-body">
+                <p class="loading">Loading stats...</p>
+            </div>
+        </div>
     </div>
 
     <!-- Add Items modal -->
@@ -84,9 +102,64 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="/static/js/bump-chart.js"></script>
 <script>
+let _bumpChartData = null;
+let _bumpChartRendered = false;
+
+function deleteMatchup(matchupId, tournamentId) {
+    if (!confirm('Delete this matchup? Ratings will be recalculated.')) return;
+    fetch(`/tournaments/${tournamentId}/matchups/${matchupId}/delete`, {
+        method: 'POST',
+        headers: { 'HX-Request': 'true' },
+    })
+    .then(r => r.text())
+    .then(html => {
+        document.getElementById('stats-body').innerHTML = html;
+    });
+}
+
+function showTab(name) {
+    document.querySelectorAll('.tab-content').forEach(el => el.style.display = 'none');
+    document.querySelectorAll('.tab').forEach(el => el.classList.remove('active'));
+    document.getElementById('tab-' + name).style.display = 'block';
+    event.target.classList.add('active');
+    if (name === 'chart' && _bumpChartData && !_bumpChartRendered) {
+        _bumpChartRendered = true;
+        renderBumpChart(_bumpChartData, '#bump-chart');
+    }
+}
+
+function toggleStats() {
+    const overlay = document.getElementById('stats-overlay');
+    const isHidden = overlay.classList.contains('hidden');
+    if (isHidden) {
+        overlay.classList.remove('hidden');
+        _bumpChartRendered = false;
+        fetch('/tournaments/{{ tournament.id }}/stats')
+            .then(r => r.text())
+            .then(html => {
+                document.getElementById('stats-body').innerHTML = html;
+                fetch('/api/tournaments/{{ tournament.id }}/rank-history')
+                    .then(r => r.json())
+                    .then(data => {
+                        if (data.length > 0 && data[0].ranks.length > 1) {
+                            _bumpChartData = data;
+                        }
+                    });
+            });
+    } else {
+        overlay.classList.add('hidden');
+    }
+}
+
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
+        const stats = document.getElementById('stats-overlay');
+        if (!stats.classList.contains('hidden')) {
+            toggleStats();
+            return;
+        }
         const modal = document.getElementById('add-items-modal');
         if (!modal.classList.contains('hidden')) {
             modal.classList.add('hidden');
