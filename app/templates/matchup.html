@@ -68,6 +68,20 @@ function showTab(name) {
     }
 }
 
+function deleteMatchup(matchupId, tournamentId) {
+    if (!confirm('Delete this matchup? Ratings will be recalculated.')) return;
+    fetch(`/tournaments/${tournamentId}/matchups/${matchupId}/delete`, {
+        method: 'POST',
+        headers: { 'HX-Request': 'true' },
+    })
+    .then(r => r.text())
+    .then(html => {
+        document.getElementById('stats-body').innerHTML = html;
+        // refresh matchup page state (leaderboard, counter, badge)
+        htmx.ajax('GET', `/tournaments/${tournamentId}/next-matchup`, {target: '#matchup-area', swap: 'innerHTML'});
+    });
+}
+
 function toggleStats() {
     const overlay = document.getElementById('stats-overlay');
     const isHidden = overlay.classList.contains('hidden');
