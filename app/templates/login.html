@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Rankle — Login{% endblock %}
+{% block body %}
+<div class="login-container">
+    <h1>Rankle</h1>
+    <form method="post" action="/login" class="login-form">
+        {% if error %}
+        <p class="login-error">{{ error }}</p>
+        {% endif %}
+        <input type="password" name="password" placeholder="Password" autofocus required>
+        <button type="submit">Enter</button>
+    </form>
+</div>
+{% endblock %}
