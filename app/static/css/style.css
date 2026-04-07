@@ -518,6 +518,7 @@ input[type="file"] {
 }
 .btn-row.binary .btn { min-width: 150px; }
 .btn-row.granular .btn { min-width: 100px; font-size: 0.85rem; }
+.label-mobile { display: none; }
 .btn-row.granular .btn-strong { font-weight: 600; }
 
 /* === Selection animations === */
@@ -802,9 +803,45 @@ input[type="file"] {
 
 /* === Responsive === */
 @media (max-width: 768px) {
+    /* Button label swap */
+    .label-desktop { display: none; }
+    .label-mobile { display: inline; }
+
+    /* Matchup page */
     .matchup-cards { flex-direction: column; gap: 1rem; }
     .matchup-vs { display: none; }
-    .btn-row.granular { flex-wrap: wrap; }
-    .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    .btn-row.granular {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.5rem;
+    }
+    .btn-row.granular .btn-draw {
+        grid-column: 1 / -1;
+    }
+    .mini-leaderboard { display: none; }
+
+    /* Tournament detail page */
     .detail-stats { flex-wrap: wrap; }
+    .detail-actions { grid-template-columns: repeat(2, 1fr); }
+
+    /* Stats overlay */
+    .stats-overlay { padding: 0; }
+    .stats-overlay-content { max-width: 100%; border-radius: 0; max-height: 100vh; padding: 1rem; }
+    .stats-tabs { overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; }
+    .tab { white-space: nowrap; flex-shrink: 0; }
+    .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+    .rankings-table { font-size: 0.8rem; }
+    .rankings-table th, .rankings-table td { padding: 0.4rem 0.5rem; }
+
+    /* History table */
+    .history-table .history-vs { display: none; }
+    .history-table .history-time { display: none; }
+    .history-table thead th:nth-child(2) { display: none; }
+    .history-table thead th:nth-child(5) { display: none; }
+
+    /* Modals */
+    .modal-content { margin: 1rem; max-width: calc(100vw - 2rem); }
+
+    /* Danger zone */
+    .danger-actions form { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
 }
