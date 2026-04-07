@@ -1,6 +1,8 @@
 import csv
 import io
 import json
+import os
+import secrets
 from contextlib import asynccontextmanager
 
 import markdown
@@ -8,13 +10,42 @@ from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from itsdangerous import URLSafeTimedSerializer
 from jinja2.sandbox import SandboxedEnvironment
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from . import trueskill_service as ts
 from .database import get_db, init_db
 
 templates = Jinja2Templates(directory="app/templates")
 sandbox_env = SandboxedEnvironment()
+
+RANKLE_PASSWORD = os.environ.get("RANKLE_PASSWORD", "")
+SECRET_KEY = os.environ.get("RANKLE_SECRET_KEY", secrets.token_hex(32))
+SESSION_MAX_AGE = 60 * 60 * 24 * 30  # 30 days
+signer = URLSafeTimedSerializer(SECRET_KEY)
+
+
+class AuthMiddleware(BaseHTTPMiddleware):
+    EXEMPT_PATHS = {"/login", "/static"}
+
+    async def dispatch(self, request: Request, call_next):
+        if not RANKLE_PASSWORD:
+            return await call_next(request)
+
+        path = request.url.path
+        if any(path.startswith(p) for p in self.EXEMPT_PATHS):
+            return await call_next(request)
+
+        token = request.cookies.get("rankle_session")
+        if token:
+            try:
+                signer.loads(token, max_age=SESSION_MAX_AGE)
+                return await call_next(request)
+            except Exception:
+                pass
+
+        return RedirectResponse(url="/login", status_code=302)
 
 
 @asynccontextmanager
@@ -24,6 +55,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+app.add_middleware(AuthMiddleware)
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 
 
@@ -51,6 +83,24 @@ def parse_items_file(content: bytes, filename: str) -> list[dict]:
     else:
         reader = csv.DictReader(io.StringIO(text))
         return list(reader)
+
+
+# --- Auth ---
+
+
+@app.get("/login", response_class=HTMLResponse)
+async def login_page(request: Request, error: str = ""):
+    return templates.TemplateResponse("login.html", {"request": request, "error": error})
+
+
+@app.post("/login")
+async def login_submit(request: Request, password: str = Form(...)):
+    if secrets.compare_digest(password, RANKLE_PASSWORD):
+        token = signer.dumps("authenticated")
+        response = RedirectResponse(url="/", status_code=302)
+        response.set_cookie("rankle_session", token, max_age=SESSION_MAX_AGE, httponly=True, samesite="lax")
+        return response
+    return templates.TemplateResponse("login.html", {"request": request, "error": "Wrong password."}, status_code=401)
 
 
 # --- Home page ---

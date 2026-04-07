@@ -45,11 +45,11 @@
                 <input type="hidden" name="item_a_id" value="{{ item_a.id }}">
                 <input type="hidden" name="item_b_id" value="{{ item_b.id }}">
                 <div class="btn-row granular">
-                    <button type="submit" name="outcome" value="1.0" class="btn btn-a btn-strong">Strong Left</button>
-                    <button type="submit" name="outcome" value="0.75" class="btn btn-a btn-weak">Lean Left</button>
+                    <button type="submit" name="outcome" value="1.0" class="btn btn-a btn-strong"><span class="label-desktop">Strong Left</span><span class="label-mobile">Strong Top</span></button>
+                    <button type="submit" name="outcome" value="0.75" class="btn btn-a btn-weak"><span class="label-desktop">Lean Left</span><span class="label-mobile">Lean Top</span></button>
                     <button type="submit" name="outcome" value="0.5" class="btn btn-draw">Draw</button>
-                    <button type="submit" name="outcome" value="0.25" class="btn btn-b btn-weak">Lean Right</button>
-                    <button type="submit" name="outcome" value="0.0" class="btn btn-b btn-strong">Strong Right</button>
+                    <button type="submit" name="outcome" value="0.25" class="btn btn-b btn-weak"><span class="label-desktop">Lean Right</span><span class="label-mobile">Lean Bottom</span></button>
+                    <button type="submit" name="outcome" value="0.0" class="btn btn-b btn-strong"><span class="label-desktop">Strong Right</span><span class="label-mobile">Strong Bottom</span></button>
                 </div>
             </form>
             {% else %}
